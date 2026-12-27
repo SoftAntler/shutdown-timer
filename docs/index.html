@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shutdown Timer — SoftAntler</title>
+  <meta name="description" content="Lightweight, standalone Windows power timer written in Rust. Presets, exact scheduling, download calculator, and system tray support." />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-alt: #1b2231;
+      --border: #273145;
+      --text: #eef2f8;
+      --muted: #8e9aae;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --accent-glow: rgba(56, 189, 248, 0.22);
+      --green: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(900px 500px at 50% -120px, rgba(14, 165, 233, 0.16), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header {
+      padding: 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(39, 49, 69, 0.6);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.85rem;
+      margin-left: 6px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .lang-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .lang-btn.active {
+      background: var(--accent-strong);
+      color: #ffffff;
+    }
+
+    .hero {
+      padding: 64px 0 56px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: clamp(2.1rem, 4vw, 3rem);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 1.06rem;
+      margin-bottom: 28px;
+      max-width: 520px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: transform 0.15s, filter 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      color: #ffffff;
+      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.28);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .meta-strip span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .preview-wrap {
+      display: flex;
+      justify-content: center;
+      position: relative;
+    }
+
+    .preview-wrap::before {
+      content: "";
+      position: absolute;
+      inset: 12% 10%;
+      background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+      filter: blur(36px);
+      z-index: 0;
+    }
+
+    .preview-wrap img {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 340px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    .section {
+      padding: 40px 0;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      margin-bottom: 24px;
+      letter-spacing: -0.01em;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      transition: border-color 0.15s;
+    }
+
+    .card:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .card-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(14, 165, 233, 0.12);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .card h3 {
+      font-size: 1rem;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .verify-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .verify-box code {
+      display: block;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 0.88rem;
+      color: var(--accent);
+      overflow-x: auto;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding: 28px 0 40px;
+      border-top: 1px solid rgba(39, 49, 69, 0.6);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    footer a:hover {
+      color: var(--accent);
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 40px 0;
+        text-align: center;
+      }
+
+      .lead {
+        margin-left: auto;
+        margin-right: auto;
+      }
+
+      .cta-row,
+      .meta-strip {
+        justify-content: center;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="assets/icon.png" alt="Shutdown Timer" />
+        <div>Shutdown Timer<span>SoftAntler</span></div>
+      </div>
+      <div class="header-actions">
+        <div class="lang-switch">
+          <button class="lang-btn" id="btn-pl" type="button">PL</button>
+          <button class="lang-btn" id="btn-en" type="button">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <div class="pill" data-i18n="pill">Open Source • Windows 10 / 11 • Rust</div>
+          <h1 data-i18n="hero_title">Lekki timer zasilania dla Windows.</h1>
+          <p class="lead" data-i18n="hero_lead">
+            Jeden samodzielny plik EXE bez instalatora i zbędnych zależności. Zaplanuj wyłączenie, restart, uśpienie lub hibernację w kilka sekund.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/SoftAntler/shutdown-timer/releases/latest/download/shutdown-timer.exe">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="cta_download">Pobierz shutdown-timer.exe</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/SoftAntler/shutdown-timer">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.07.78 2.16v3.2c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+              <span data-i18n="cta_github">Kod źródłowy na GitHub</span>
+            </a>
+          </div>
+          <div class="meta-strip">
+            <span><i class="dot"></i> ~3.15 MB</span>
+            <span data-i18n="meta_portable">Portable (bez instalacji)</span>
+            <span data-i18n="meta_license">Licencja MIT</span>
+            <span>PL / EN</span>
+          </div>
+        </div>
+
+        <div class="preview-wrap">
+          <img src="assets/preview.png" alt="Shutdown Timer UI" />
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title" data-i18n="features_title">Wszystko, czego potrzebujesz na co dzień</h2>
+        <div class="grid">
+          <div class="card">
+            <div class="card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+            </div>
+            <h3 data-i18n="f1_title">4 akcje zasilania</h3>
+            <p data-i18n="f1_desc">Wyłączenie, restart, uśpienie lub hibernacja — uruchamiane natywnie bez migającego okna konsoli.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            </div>
+            <h3 data-i18n="f2_title">Presety i dokładna godzina</h3>
+            <p data-i18n="f2_desc">Szybkie skróty (15m, 30m, 1h, 2h, 4h), ręczne H:M:S do 99 godzin oraz harmonogram na konkretną godzinę.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </div>
+            <h3 data-i18n="f3_title">Kalkulator pobierania</h3>
+            <p data-i18n="f3_desc">Wpisz rozmiar pliku (MB/GB/TB) i prędkość (MB/s lub Mb/s) oraz dodaj zapas czasu przed wyłączeniem.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+            </div>
+            <h3 data-i18n="f4_title">Zasobnik systemowy</h3>
+            <p data-i18n="f4_desc">Minimalizacja do System Tray z podglądem pozostałego czasu w dymku, szybkim anulowaniem i zerowym użyciem GPU.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3 data-i18n="f5_title">Bezpieczeństwo przede wszystkim</h3>
+            <p data-i18n="f5_desc">10-sekundowe ostrzeżenie końcowe z natychmiastowym przerwaniem oraz tryb testowy (Dry Run) do symulacji.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3 data-i18n="f6_title">Natywna wydajność w Rust</h3>
+            <p data-i18n="f6_desc">Błyskawiczny start, niski pobór pamięci, blokada podwójnego uruchomienia i przejrzysty otwarty kod.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="verify-box">
+          <h2 class="section-title" style="margin-bottom: 4px;" data-i18n="verify_title">Weryfikacja sumy kontrolnej SHA-256</h2>
+          <p style="color: var(--muted); font-size: 0.92rem;" data-i18n="verify_desc">
+            Każde wydanie jest budowane automatycznie w GitHub Actions wraz z plikiem SHA256SUMS.txt.
+          </p>
+          <code>Get-FileHash .\shutdown-timer.exe -Algorithm SHA256</code>
+          <div>
+            <a class="btn btn-secondary" style="padding: 9px 16px; font-size: 0.88rem;" href="https://github.com/SoftAntler/shutdown-timer/releases" data-i18n="cta_releases">Wszystkie wydania i sumy SHA-256</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div>SoftAntler • <span data-i18n="footer_license">Otwarty kod na licencji MIT</span></div>
+      <div style="display: flex; gap: 18px;">
+        <a href="https://github.com/SoftAntler/shutdown-timer">GitHub</a>
+        <a href="https://github.com/SoftAntler/shutdown-timer/releases">Releases</a>
+        <a href="https://github.com/SoftAntler/shutdown-timer/issues">Issues</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const translations = {
+      pl: {
+        pill: "Open Source • Windows 10 / 11 • Rust",
+        hero_title: "Lekki timer zasilania dla Windows.",
+        hero_lead: "Jeden samodzielny plik EXE bez instalatora i zbędnych zależności. Zaplanuj wyłączenie, restart, uśpienie lub hibernację w kilka sekund.",
+        cta_download: "Pobierz shutdown-timer.exe",
+        cta_github: "Kod źródłowy na GitHub",
+        meta_portable: "Portable (bez instalacji)",
+        meta_license: "Licencja MIT",
+        features_title: "Wszystko, czego potrzebujesz na co dzień",
+        f1_title: "4 akcje zasilania",
+        f1_desc: "Wyłączenie, restart, uśpienie lub hibernacja — uruchamiane natywnie bez migającego okna konsoli.",
+        f2_title: "Presety i dokładna godzina",
+        f2_desc: "Szybkie skróty (15m, 30m, 1h, 2h, 4h), ręczne H:M:S do 99 godzin oraz harmonogram na konkretną godzinę.",
+        f3_title: "Kalkulator pobierania",
+        f3_desc: "Wpisz rozmiar pliku (MB/GB/TB) i prędkość (MB/s lub Mb/s) oraz dodaj zapas czasu przed wyłączeniem.",
+        f4_title: "Zasobnik systemowy",
+        f4_desc: "Minimalizacja do System Tray z podglądem pozostałego czasu w dymku, szybkim anulowaniem i zerowym użyciem GPU.",
+        f5_title: "Bezpieczeństwo przede wszystkim",
+        f5_desc: "10-sekundowe ostrzeżenie końcowe z natychmiastowym przerwaniem oraz tryb testowy (Dry Run) do symulacji.",
+        f6_title: "Natywna wydajność w Rust",
+        f6_desc: "Błyskawiczny start, niski pobór pamięci, blokada podwójnego uruchomienia i przejrzysty otwarty kod.",
+        verify_title: "Weryfikacja sumy kontrolnej SHA-256",
+        verify_desc: "Każde wydanie jest budowane automatycznie w GitHub Actions wraz z plikiem SHA256SUMS.txt.",
+        cta_releases: "Wszystkie wydania i sumy SHA-256",
+        footer_license: "Otwarty kod na licencji MIT"
+      },
+      en: {
+        pill: "Open Source • Windows 10 / 11 • Rust",
+        hero_title: "Lightweight power timer for Windows.",
+        hero_lead: "One standalone EXE with no installer and zero runtime dependencies. Schedule shutdown, restart, sleep, or hibernate in seconds.",
+        cta_download: "Download shutdown-timer.exe",
+        cta_github: "View Source on GitHub",
+        meta_portable: "Portable (no install)",
+        meta_license: "MIT License",
+        features_title: "Everything you need for daily use",
+        f1_title: "4 Power Actions",
+        f1_desc: "Shutdown, restart, sleep, or hibernate — triggered natively with no console window flash.",
+        f2_title: "Presets & Exact Schedule",
+        f2_desc: "Quick presets (15m, 30m, 1h, 2h, 4h), manual H:M:S up to 99 hours, and wall-clock scheduling.",
+        f3_title: "Download Calculator",
+        f3_desc: "Enter file size (MB/GB/TB) and speed (MB/s or Mb/s) with an optional safety buffer before power off.",
+        f4_title: "System Tray Integration",
+        f4_desc: "Minimize to tray with live remaining time in tooltip, quick cancel menu, and zero GPU usage while hidden.",
+        f5_title: "Safety First",
+        f5_desc: "10-second final grace warning with instant abort plus a Dry Run mode to safely simulate timers.",
+        f6_title: "Native Rust Performance",
+        f6_desc: "Instant launch, minimal memory footprint, single-instance protection, and clean open-source code.",
+        verify_title: "Verify SHA-256 Checksum",
+        verify_desc: "Every release is built automatically in GitHub Actions alongside a SHA256SUMS.txt file.",
+        cta_releases: "All Releases & SHA-256 Sums",
+        footer_license: "Open source under the MIT License"
+      }
+    };
+
+    function applyLang(lang) {
+      const dict = translations[lang] || translations.en;
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.getElementById("btn-pl").classList.toggle("active", lang === "pl");
+      document.getElementById("btn-en").classList.toggle("active", lang === "en");
+    }
+
+    document.getElementById("btn-pl").addEventListener("click", () => applyLang("pl"));
+    document.getElementById("btn-en").addEventListener("click", () => applyLang("en"));
+
+    const defaultLang = (navigator.language || "").toLowerCase().startsWith("pl") ? "pl" : "en";
+    applyLang(defaultLang);
+  </script>
+</body>
+</html>
